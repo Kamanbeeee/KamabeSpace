@@ -123,9 +123,21 @@
   function createCard(item) {
     const card = createElement("article", "item-card");
     card.dataset.itemId = item.id || "";
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-label", `${item.title}の詳細を開く`);
+    card.addEventListener("click", () => openDetail(item));
+    card.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openDetail(item);
+    });
     const meta = createElement("div", "item-meta");
     meta.append(createElement("span", "item-category", item.category));
     if (item.version) meta.append(createElement("span", "item-version", `v${item.version}`));
+    const arrow = createElement("span", "item-card-arrow", "↗");
+    arrow.setAttribute("aria-hidden", "true");
+    meta.append(arrow);
     const firstImage = (Array.isArray(item.imageUrls) ? item.imageUrls : []).find(safeUrl);
     if (firstImage) {
       const image = createElement("img", "item-card-image");
@@ -139,11 +151,7 @@
     const counts = createElement("div", "item-card-counts");
     if (item.id) counts.append(createElement("span", "item-view-count", `閲覧 ${Number(item.viewCount) || 0}回`));
     if (item.id) counts.append(createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`));
-    const open = createElement("button", "item-open-button", "詳細を見る ↗");
-    open.type = "button";
-    open.setAttribute("aria-label", `${item.title}の詳細を見る`);
-    open.addEventListener("click", () => openDetail(item));
-    card.append(meta, title, description, counts, open);
+    card.append(meta, title, description, counts);
     return card;
   }
 
