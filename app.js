@@ -50,7 +50,7 @@
     return element;
   }
 
-  function renderDescription(markdown) {
+  function renderDescription(markdown, previewImages = {}) {
     const description = createElement("div", "item-description markdown-body");
     const source = markdown || "詳細を確認してダウンロードしてください。";
     if (!window.marked?.parse || !window.DOMPurify?.sanitize) {
@@ -59,8 +59,8 @@
       return description;
     }
     description.innerHTML = window.DOMPurify.sanitize(window.marked.parse(source, { gfm: true, breaks: true }), {
-      ALLOWED_TAGS: ["p", "br", "strong", "em", "del", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "a", "hr", "table", "thead", "tbody", "tr", "th", "td"],
-      ALLOWED_ATTR: ["href", "title"]
+      ALLOWED_TAGS: ["p", "br", "strong", "em", "del", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "a", "img", "hr", "table", "thead", "tbody", "tr", "th", "td"],
+      ALLOWED_ATTR: ["href", "src", "alt", "title"]
     });
     for (const link of description.querySelectorAll("a")) {
       if (!safeUrl(link.getAttribute("href") || "")) {
@@ -69,6 +69,15 @@
         link.target = "_blank";
         link.rel = "noopener noreferrer";
       }
+    }
+    for (const image of description.querySelectorAll("img")) {
+      const sourceUrl = image.getAttribute("src") || "";
+      if (!safeUrl(sourceUrl)) {
+        image.replaceWith(document.createTextNode(image.alt || "画像"));
+        continue;
+      }
+      if (previewImages[sourceUrl]) image.src = previewImages[sourceUrl];
+      image.loading = "lazy";
     }
     return description;
   }
@@ -167,6 +176,7 @@
     const gallery = createElement("div", "item-gallery");
     for (const [index, url] of (Array.isArray(item.imageUrls) ? item.imageUrls : []).entries()) {
       if (!safeUrl(url)) continue;
+      if ((item.description || "").includes(url)) continue;
       const imageLink = createElement("a", "item-image-link");
       imageLink.href = url;
       imageLink.target = "_blank";
