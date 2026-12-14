@@ -93,6 +93,8 @@
     const meta = createElement("div", "item-meta");
     meta.append(createElement("span", "item-category", item.category));
     if (item.version) meta.append(createElement("span", "item-version", `v${item.version}`));
+    const downloadCount = item.id ? createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`) : null;
+    if (downloadCount) meta.append(downloadCount);
     const title = createElement("h3", "item-title", item.title);
     const description = createElement("p", "item-description", item.description || "詳細を確認してダウンロードしてください。");
     const tags = createElement("div", "item-tags");
@@ -100,13 +102,21 @@
     const link = createElement("a", "download-link", "ダウンロード");
     link.href = item.downloadUrl;
     link.append(createElement("span", "download-arrow", "↗"));
+    if (item.id) {
+      link.addEventListener("click", () => {
+        if (typeof window.recordItemDownload !== "function") return;
+        window.recordItemDownload(item.id).then((count) => {
+          if (downloadCount && Number.isSafeInteger(count)) downloadCount.textContent = `ダウンロード ${count}回`;
+        });
+      });
+    }
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
     if (new URL(item.downloadUrl, location.href).origin !== location.origin) {
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
       link.setAttribute("aria-label", `${item.title}をダウンロード（新しいタブで開く）`);
     } else {
       link.setAttribute("download", "");
-      link.setAttribute("aria-label", `${item.title}をダウンロード`);
+      link.setAttribute("aria-label", `${item.title}をダウンロード（新しいタブで開く）`);
     }
     card.append(meta, title, description, tags, link);
     if (item.id) {

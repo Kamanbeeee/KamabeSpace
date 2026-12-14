@@ -46,6 +46,7 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .item-card:hover{border-color:#586275}
 .item-meta{display:flex;align-items:center;gap:12px;color:var(--accent);font-size:11px}
 .item-version{color:#818b99}
+.item-download-count{margin-left:auto;color:#818b99;white-space:nowrap}
 .item-title{margin:18px 0 8px;font-size:19px;line-height:1.4;letter-spacing:-.03em}
 .item-description{margin:0 0 18px;color:#a9b2be;font-size:12px;line-height:1.8}
 .item-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;margin-bottom:19px}

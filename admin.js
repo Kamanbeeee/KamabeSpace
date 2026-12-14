@@ -48,6 +48,7 @@
       version: row.version,
       tags: row.tags,
       downloadUrl: row.download_url,
+      downloadCount: row.download_count,
       storagePath: row.storage_path,
       createdAt: row.created_at
     };
@@ -64,6 +65,13 @@
     window.setCatalogItems(items);
     renderAdminList();
   }
+
+  window.recordItemDownload = async (id) => {
+    if (!client) return null;
+    const { data, error } = await client.rpc("record_download", { p_item_id: id });
+    if (error) { console.warn("ダウンロード数を記録できませんでした", error); return null; }
+    return data === null ? null : Number(data);
+  };
 
   function renderAuth() {
     $("login-open").textContent = currentUser ? "マイページ" : "ログイン";

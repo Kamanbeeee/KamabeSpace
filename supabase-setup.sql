@@ -14,6 +14,7 @@ create table if not exists public.items (
   version text not null default '' check (char_length(version) <= 30),
   tags text[] not null default '{}',
   download_url text not null check (download_url ~* '^https?://'),
+  download_count bigint not null default 0 check (download_count >= 0),
   storage_path text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -129,6 +130,21 @@ grant select (id, item_id, author_id, author_name, body, created_at, updated_at)
 grant insert, update on public.items, public.profiles to authenticated;
 grant delete on public.items to authenticated;
 grant insert, update, delete on public.comments to authenticated;
+
+create or replace function public.record_download(p_item_id uuid)
+returns bigint language plpgsql security definer set search_path = ''
+as $$
+declare v_count bigint;
+begin
+  update public.items
+    set download_count = download_count + 1
+    where id = p_item_id
+    returning download_count into v_count;
+  return v_count;
+end;
+$$;
+revoke all on function public.record_download(uuid) from public;
+grant execute on function public.record_download(uuid) to anon, authenticated;
 
 create or replace function public.create_guest_comment(
   p_item_id uuid, p_name text, p_body text, p_secret text
