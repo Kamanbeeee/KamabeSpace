@@ -49,6 +49,7 @@
       tags: row.tags,
       downloadUrl: row.download_url,
       downloadCount: row.download_count,
+      viewCount: row.view_count,
       storagePath: row.storage_path,
       imagePaths: Array.isArray(row.image_paths) ? row.image_paths : [],
       imageUrls: Array.isArray(row.image_paths) ? row.image_paths.map((path) => publicFileUrl("item-images", path)) : [],
@@ -72,6 +73,13 @@
     if (!client) return null;
     const { data, error } = await client.rpc("record_download", { p_item_id: id });
     if (error) { console.warn("ダウンロード数を記録できませんでした", error); return null; }
+    return data === null ? null : Number(data);
+  };
+
+  window.recordItemView = async (id) => {
+    if (!client) return null;
+    const { data, error } = await client.rpc("record_view", { p_item_id: id });
+    if (error) { console.warn("閲覧数を記録できませんでした", error); return null; }
     return data === null ? null : Number(data);
   };
 
@@ -622,8 +630,7 @@
   });
   window.addEventListener("kamabe:comments-open", (event) => loadComments(event.detail.itemId, event.detail.panel));
   window.addEventListener("kamabe:profile-updated", () => document.querySelectorAll(".comments-panel:not([hidden])").forEach((panel) => {
-    const card = panel.closest(".item-card");
-    const itemId = card?.querySelector("[data-item-id]")?.dataset.itemId;
+    const itemId = panel.closest(".item-detail-dialog")?.dataset.itemId;
     if (itemId) loadComments(itemId, panel);
   }));
 

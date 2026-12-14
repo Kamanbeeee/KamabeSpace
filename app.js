@@ -8,6 +8,9 @@
   const searchInput = document.getElementById("search-input");
   const emptyState = document.getElementById("empty-state");
   const resetButton = document.getElementById("reset-button");
+  const detailDialog = document.getElementById("item-detail-dialog");
+  const detailContent = document.getElementById("item-detail-content");
+  const detailMeta = document.getElementById("item-detail-meta");
   let activeCategory = "すべて";
 
   if (data.name) {
@@ -86,6 +89,11 @@
     document.getElementById("catalog-error").hidden = true;
     renderFilters();
     renderItems();
+    if (detailDialog.open) {
+      const current = items.find((item) => item.id === detailDialog.dataset.itemId);
+      if (current) renderDetail(current);
+      else detailDialog.close();
+    }
   };
 
   window.setCatalogError = (message) => {
@@ -114,11 +122,32 @@
 
   function createCard(item) {
     const card = createElement("article", "item-card");
+    card.dataset.itemId = item.id || "";
     const meta = createElement("div", "item-meta");
     meta.append(createElement("span", "item-category", item.category));
     if (item.version) meta.append(createElement("span", "item-version", `v${item.version}`));
-    const downloadCount = item.id ? createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`) : null;
-    if (downloadCount) meta.append(downloadCount);
+    const firstImage = (Array.isArray(item.imageUrls) ? item.imageUrls : []).find(safeUrl);
+    if (firstImage) {
+      const image = createElement("img", "item-card-image");
+      image.src = firstImage;
+      image.alt = `${item.title}の紹介画像`;
+      image.loading = "lazy";
+      card.append(image);
+    }
+    const title = createElement("h3", "item-title", item.title);
+    const description = createElement("p", "item-card-summary", renderDescription(item.description).textContent.replace(/\s+/g, " ").trim().slice(0, 120));
+    const counts = createElement("div", "item-card-counts");
+    if (item.id) counts.append(createElement("span", "item-view-count", `閲覧 ${Number(item.viewCount) || 0}回`));
+    if (item.id) counts.append(createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`));
+    const open = createElement("button", "item-open-button", "詳細を見る ↗");
+    open.type = "button";
+    open.setAttribute("aria-label", `${item.title}の詳細を見る`);
+    open.addEventListener("click", () => openDetail(item));
+    card.append(meta, title, description, counts, open);
+    return card;
+  }
+
+  function createGallery(item) {
     const gallery = createElement("div", "item-gallery");
     for (const [index, url] of (Array.isArray(item.imageUrls) ? item.imageUrls : []).entries()) {
       if (!safeUrl(url)) continue;
@@ -134,18 +163,31 @@
       imageLink.append(image);
       gallery.append(imageLink);
     }
-    const title = createElement("h3", "item-title", item.title);
+    return gallery;
+  }
+
+  function renderDetail(item) {
+    detailDialog.dataset.itemId = item.id || "";
+    detailMeta.replaceChildren(createElement("span", "item-category", item.category));
+    if (item.version) detailMeta.append(createElement("span", "item-version", `v${item.version}`));
+    const title = createElement("h2", "detail-title", item.title);
+    title.id = "item-detail-title";
+    const counts = createElement("div", "detail-counts");
+    if (item.id) counts.append(createElement("span", "item-view-count", `閲覧 ${Number(item.viewCount) || 0}回`));
+    if (item.id) counts.append(createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`));
+    const gallery = createGallery(item);
     const description = renderDescription(item.description);
     const tags = createElement("div", "item-tags");
     for (const tag of (Array.isArray(item.tags) ? item.tags : []).slice(0, 4)) tags.append(createElement("span", "item-tag", `#${tag}`));
-    const link = createElement("a", "download-link", "ダウンロード");
+    const link = createElement("a", "detail-download-link", "ダウンロード ↗");
     link.href = item.downloadUrl;
-    link.append(createElement("span", "download-arrow", "↗"));
     if (item.id) {
       link.addEventListener("click", () => {
         if (typeof window.recordItemDownload !== "function") return;
         window.recordItemDownload(item.id).then((count) => {
-          if (downloadCount && Number.isSafeInteger(count)) downloadCount.textContent = `ダウンロード ${count}回`;
+          if (!Number.isSafeInteger(count)) return;
+          item.downloadCount = count;
+          updateCounts(item.id, ".item-download-count", `ダウンロード ${count}回`);
         });
       });
     }
@@ -157,9 +199,9 @@
       link.setAttribute("download", "");
       link.setAttribute("aria-label", `${item.title}をダウンロード（新しいタブで開く）`);
     }
-    card.append(meta);
-    if (gallery.childElementCount) card.append(gallery);
-    card.append(title, description, tags, link);
+    const content = [title, counts];
+    if (gallery.childElementCount) content.push(gallery);
+    content.push(description, tags, link);
     if (item.id) {
       const commentsButton = createElement("button", "comments-button", "コメントを見る");
       commentsButton.type = "button";
@@ -172,10 +214,31 @@
         commentsButton.textContent = opening ? "コメントを閉じる" : "コメントを見る";
         if (opening) window.dispatchEvent(new CustomEvent("kamabe:comments-open", { detail: { itemId: item.id, panel: commentsPanel } }));
       });
-      card.append(commentsButton, commentsPanel);
+      content.push(commentsButton, commentsPanel);
     }
-    return card;
+    detailContent.replaceChildren(...content);
   }
+
+  function updateCounts(id, selector, value) {
+    for (const node of document.querySelectorAll(selector)) {
+      const owner = node.closest(".item-card, .item-detail-dialog");
+      if (owner?.dataset.itemId === id) node.textContent = value;
+    }
+  }
+
+  function openDetail(item) {
+    renderDetail(item);
+    detailDialog.showModal();
+    if (item.id && typeof window.recordItemView === "function") {
+      window.recordItemView(item.id).then((count) => {
+        if (!Number.isSafeInteger(count)) return;
+        item.viewCount = count;
+        updateCounts(item.id, ".item-view-count", `閲覧 ${count}回`);
+      });
+    }
+  }
+
+  document.getElementById("item-detail-close").addEventListener("click", () => detailDialog.close());
 
   resetButton.addEventListener("click", () => {
     activeCategory = "すべて";

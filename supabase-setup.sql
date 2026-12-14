@@ -15,6 +15,7 @@ create table if not exists public.items (
   tags text[] not null default '{}',
   download_url text not null check (download_url ~* '^https?://'),
   download_count bigint not null default 0 check (download_count >= 0),
+  view_count bigint not null default 0 check (view_count >= 0),
   storage_path text,
   image_paths text[] not null default '{}' check (cardinality(image_paths) <= 4),
   created_at timestamptz not null default now(),
@@ -146,6 +147,21 @@ end;
 $$;
 revoke all on function public.record_download(uuid) from public;
 grant execute on function public.record_download(uuid) to anon, authenticated;
+
+create or replace function public.record_view(p_item_id uuid)
+returns bigint language plpgsql security definer set search_path = ''
+as $$
+declare v_count bigint;
+begin
+  update public.items
+    set view_count = view_count + 1
+    where id = p_item_id
+    returning view_count into v_count;
+  return v_count;
+end;
+$$;
+revoke all on function public.record_view(uuid) from public;
+grant execute on function public.record_view(uuid) to anon, authenticated;
 
 create or replace function public.create_guest_comment(
   p_item_id uuid, p_name text, p_body text, p_secret text
