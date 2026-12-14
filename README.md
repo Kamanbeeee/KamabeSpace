@@ -1,0 +1,42 @@
+# KamabeSpace
+
+配布物の公開、コメント、マイページを備えた静的サイトです。サイト本体は GitHub Pages で公開できます。アカウント、コメント、ファイルは Supabase に保存します。
+
+## できること
+
+- サイト管理者だけが配布物を追加・編集・削除し、ファイルをアップロードできます。
+- 訪問者は配布物を見てダウンロードできます。
+- メールアドレスとパスワードで登録した人は、名前、アイコン、Discord・GitHub・X・YouTube のリンクをマイページに設定できます。
+- ログインした人はコメントを投稿・編集・削除できます。管理者はすべてのコメントを編集・削除できます。
+- ログインなしのコメントでは名前を省略できます。その場合は「匿名さん」と表示します。ゲストコメントの編集用の鍵は投稿したブラウザに保存されます。ブラウザのデータを消すと編集・削除はできなくなります。
+
+## Supabase の設定
+
+1. [Supabase](https://supabase.com/dashboard) でプロジェクトを作成します。
+2. **SQL Editor** で [supabase-setup.sql](./supabase-setup.sql) の内容を一度実行します。テーブル、権限設定、公開用ファイル保存先が作られます。
+3. **Project Settings → API Keys** から Project URL と **publishable key** を確認し、[supabase-config.js](./supabase-config.js) に設定します。`secret key` または `service_role` key はサイトのファイルに入れないでください。
+4. **Authentication → URL Configuration** で公開予定のサイトURLを **Site URL** と **Redirect URLs** に登録します。ローカル確認には `http://localhost:8000` も Redirect URLs に追加します。
+5. サイトの「新規登録」から自分のメールアドレスで登録します。確認メールが届く設定なら、メール内のリンクを開きます。
+6. **Authentication → Users** で自分のユーザーID（UID）を確認します。**SQL Editor** で次を実行して管理者に設定します。`UID` は実際の値に置き換えます。
+
+```sql
+insert into public.site_admin (user_id) values ('UID');
+```
+
+`site_admin` は1行しか登録できません。ほかのアカウントが配布物を追加・編集することは、画面だけでなくデータベースの権限設定でも禁止されています。
+
+## 配布物の追加
+
+管理者でログインすると、ページに「配布物の管理」が表示されます。名前とカテゴリを入力し、ファイルを選んで保存します。外部のダウンロードURLを登録することもできます。編集ボタンから名前や説明、ファイルを変更できます。削除すると、その配布物のコメントとサイトにアップロードしたファイルも削除されます。
+
+Supabase の無料枠では、保存容量は 1 GB、1ファイルの最大サイズは 50 MB です。大きなファイルには GitHub Releases などの外部URLを使えます。
+
+## ローカルで確認
+
+このフォルダで `python -m http.server 8000` を実行し、`http://localhost:8000` を開きます。Supabase の設定前でも画面の見た目は確認できますが、ログイン・コメント・アップロードは設定後に動作します。
+
+## GitHub Pages で公開
+
+GitHub にこのフォルダをリポジトリとして登録し、**Settings → Pages** で **Deploy from a branch** を選び、対象ブランチの **/(root)** を指定します。公開URLを Supabase の **Authentication → URL Configuration** に登録してください。
+
+`data.js` は Supabase 接続前の表示用データです。Supabase を設定すると、配布物はデータベースから読み込まれ、管理画面で更新できます。
