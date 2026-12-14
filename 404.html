@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KamabeSpace</title>
+    <script>
+      const root = "/KamabeSpace/";
+      if (location.pathname.startsWith(root) && location.pathname !== root) {
+        const destination = new URL(root, location.origin);
+        destination.searchParams.set("__item_path", location.pathname.slice(root.length));
+        for (const [key, value] of new URLSearchParams(location.search)) destination.searchParams.append(key, value);
+        destination.hash = location.hash;
+        location.replace(destination.href);
+      }
+    </script>
+  </head>
+  <body><p>ページを開いています。<a href="/KamabeSpace/">KamabeSpace に戻る</a></p></body>
+</html>

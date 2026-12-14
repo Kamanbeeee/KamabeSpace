@@ -161,7 +161,7 @@
     const link = $("profile-public-link");
     link.hidden = !currentProfile;
     if (currentProfile && currentUser) {
-      const url = new URL(location.href);
+      const url = new URL(window.kamabeSiteRoot || location.href);
       url.searchParams.set("profile", currentUser.id);
       url.hash = "";
       link.href = url.href;
@@ -642,7 +642,7 @@
     $("login-error").textContent = "登録中...";
     const { data, error } = await client.auth.signUp({
       email: $("login-email").value.trim(), password: $("login-password").value,
-      options: { emailRedirectTo: location.href.split("#")[0] }
+      options: { emailRedirectTo: window.kamabeSiteRoot || location.href.split("#")[0] }
     });
     $("login-error").textContent = error ? message(error) : data.session ? "登録しました。" : "確認メールを開いて登録を完了してください。";
     if (data?.session) { $("login-password").value = ""; await refreshAuth(); }

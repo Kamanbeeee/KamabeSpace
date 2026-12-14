@@ -45,7 +45,6 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .item-card{display:flex;flex-direction:column;min-height:218px;padding:25px;border:1px solid var(--line);border-radius:7px;background:var(--surface);cursor:pointer}
 .item-card:hover,.item-card:focus-visible{border-color:#78869e}
 .item-card-image{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px;margin-bottom:18px;background:#0b0e14}
-.item-card-summary{margin:0 0 20px;color:#a9b2be;font-size:12px;line-height:1.8;overflow-wrap:anywhere}
 .item-card-counts,.detail-counts{display:flex;flex-wrap:wrap;gap:14px;color:#818b99;font-size:11px}
 .item-card-counts{margin-top:auto}
 .item-card-arrow{margin-left:auto;color:#8f9cb3;font-size:17px;line-height:1}

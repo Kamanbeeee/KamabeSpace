@@ -11,6 +11,14 @@
   const detailDialog = document.getElementById("item-detail-dialog");
   const detailContent = document.getElementById("item-detail-content");
   const detailMeta = document.getElementById("item-detail-meta");
+  const siteRoot = new URL(".", document.currentScript?.src || location.href);
+  window.kamabeSiteRoot = siteRoot.href;
+  const forwardedPath = new URLSearchParams(location.search).get("__item_path");
+  if (forwardedPath && !forwardedPath.includes("/")) {
+    const params = new URLSearchParams(location.search);
+    params.delete("__item_path");
+    history.replaceState(null, "", `${siteRoot.pathname}${forwardedPath}${params.size ? `?${params}` : ""}${location.hash}`);
+  }
   let activeCategory = "すべて";
 
   if (data.name) {
@@ -94,6 +102,7 @@
       if (current) renderDetail(current);
       else detailDialog.close();
     }
+    syncRoute();
   };
 
   window.setCatalogError = (message) => {
@@ -126,11 +135,11 @@
     card.setAttribute("role", "button");
     card.setAttribute("tabindex", "0");
     card.setAttribute("aria-label", `${item.title}の詳細を開く`);
-    card.addEventListener("click", () => openDetail(item));
+    card.addEventListener("click", () => openDetail(item, true));
     card.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
-      openDetail(item);
+      openDetail(item, true);
     });
     const meta = createElement("div", "item-meta");
     meta.append(createElement("span", "item-category", item.category));
@@ -147,11 +156,10 @@
       card.append(image);
     }
     const title = createElement("h3", "item-title", item.title);
-    const description = createElement("p", "item-card-summary", renderDescription(item.description).textContent.replace(/\s+/g, " ").trim().slice(0, 120));
     const counts = createElement("div", "item-card-counts");
     if (item.id) counts.append(createElement("span", "item-view-count", `閲覧 ${Number(item.viewCount) || 0}回`));
     if (item.id) counts.append(createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`));
-    card.append(meta, title, description, counts);
+    card.append(meta, title, counts);
     return card;
   }
 
@@ -234,9 +242,42 @@
     }
   }
 
-  function openDetail(item) {
+  function itemSlug(item) {
+    return item.title.trim().replace(/[\\/?#%]/g, "-").replace(/\s+/g, "-").slice(0, 80);
+  }
+
+  function itemPath(item) {
+    const suffix = item.id ? `~${item.id.slice(0, 8)}` : "";
+    return `${siteRoot.pathname}${encodeURIComponent(itemSlug(item) + suffix)}`;
+  }
+
+  function routeItem() {
+    if (!location.pathname.startsWith(siteRoot.pathname)) return null;
+    const path = location.pathname.slice(siteRoot.pathname.length).replace(/\/$/, "");
+    if (!path || path.includes("/")) return null;
+    let segment;
+    try { segment = decodeURIComponent(path); } catch { return null; }
+    const idPrefix = segment.match(/~([0-9a-f]{8})$/i)?.[1];
+    if (idPrefix) return items.find((item) => item.id?.startsWith(idPrefix)) || null;
+    return items.find((item) => itemSlug(item) === segment) || null;
+  }
+
+  function syncRoute() {
+    if (location.pathname === siteRoot.pathname) {
+      if (detailDialog.open) detailDialog.close();
+      return;
+    }
+    const item = routeItem();
+    if (!item) return;
+    if (detailDialog.open && detailDialog.dataset.itemId === item.id) return;
+    openDetail(item, false);
+  }
+
+  function openDetail(item, updateUrl = false) {
+    if (updateUrl) history.pushState(null, "", itemPath(item));
     renderDetail(item);
-    detailDialog.showModal();
+    if (!detailDialog.open) detailDialog.showModal();
+    document.title = `${item.title} | ${data.name || "KamabeSpace"}`;
     if (item.id && typeof window.recordItemView === "function") {
       window.recordItemView(item.id).then((count) => {
         if (!Number.isSafeInteger(count)) return;
@@ -247,6 +288,11 @@
   }
 
   document.getElementById("item-detail-close").addEventListener("click", () => detailDialog.close());
+  detailDialog.addEventListener("close", () => {
+    document.title = `${data.name || "KamabeSpace"} | 配布物`;
+    if (location.pathname !== siteRoot.pathname) history.replaceState(null, "", siteRoot.pathname);
+  });
+  window.addEventListener("popstate", syncRoute);
 
   resetButton.addEventListener("click", () => {
     activeCategory = "すべて";
@@ -257,4 +303,5 @@
   searchInput.addEventListener("input", renderItems);
   renderFilters();
   renderItems();
+  syncRoute();
 })();
