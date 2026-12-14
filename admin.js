@@ -76,11 +76,30 @@
     return data === null ? null : Number(data);
   };
 
+  const viewedItems = new Set();
+  const pendingViews = new Map();
   window.recordItemView = async (id) => {
     if (!client) return null;
-    const { data, error } = await client.rpc("record_view", { p_item_id: id });
-    if (error) { console.warn("閲覧数を記録できませんでした", error); return null; }
-    return data === null ? null : Number(data);
+    const key = `kamabe-viewed-${id}`;
+    if (viewedItems.has(id)) return null;
+    try {
+      if (localStorage.getItem(key) === "1") {
+        viewedItems.add(id);
+        return null;
+      }
+    } catch { /* storage unavailable */ }
+    if (pendingViews.has(id)) return pendingViews.get(id);
+    const request = (async () => {
+      const { data, error } = await client.rpc("record_view", { p_item_id: id });
+      if (error) { console.warn("閲覧数を記録できませんでした", error); return null; }
+      if (data === null) return null;
+      viewedItems.add(id);
+      try { localStorage.setItem(key, "1"); } catch { /* storage unavailable */ }
+      return Number(data);
+    })();
+    pendingViews.set(id, request);
+    try { return await request; }
+    finally { pendingViews.delete(id); }
   };
 
   function renderAuth() {
