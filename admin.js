@@ -50,6 +50,8 @@
       downloadUrl: row.download_url,
       downloadCount: row.download_count,
       storagePath: row.storage_path,
+      imagePaths: Array.isArray(row.image_paths) ? row.image_paths : [],
+      imageUrls: Array.isArray(row.image_paths) ? row.image_paths.map((path) => publicFileUrl("item-images", path)) : [],
       createdAt: row.created_at
     };
   }
@@ -224,7 +226,7 @@
 
   async function deleteItem(item, editButton, deleteButton) {
     if (!client || !isAdmin) return;
-    const confirmed = window.confirm(`「${item.title}」を削除しますか？\nこの配布物のコメントと、サイトにアップロードしたファイルも削除されます。元に戻せません。`);
+    const confirmed = window.confirm(`「${item.title}」を削除しますか？\nこの配布物のコメント、ファイル、紹介画像も削除されます。元に戻せません。`);
     if (!confirmed) return;
     const status = $("admin-list-status");
     editButton.disabled = true;
@@ -235,14 +237,18 @@
       if (error) throw error;
       if (!data?.length) throw new Error("削除できませんでした。権限や登録状態を確認してください。");
       if ($("item-id").value === item.id) stopEdit();
-      let fileError = null;
+      const fileErrors = [];
       if (item.storagePath) {
         const result = await client.storage.from("downloads").remove([item.storagePath]);
-        fileError = result.error;
+        if (result.error) fileErrors.push(result.error);
+      }
+      if (item.imagePaths.length) {
+        const result = await client.storage.from("item-images").remove(item.imagePaths);
+        if (result.error) fileErrors.push(result.error);
       }
       await loadItems();
-      status.textContent = fileError
-        ? `配布物とコメントは削除しましたが、保存ファイルの削除に失敗しました。${message(fileError)}`
+      status.textContent = fileErrors.length
+        ? `配布物とコメントは削除しましたが、保存ファイルの削除に失敗しました。${message(fileErrors[0])}`
         : "配布物を削除しました。";
     } catch (error) {
       status.textContent = message(error);
@@ -251,15 +257,43 @@
     }
   }
 
+  function renderItemImageEditor(item) {
+    const editor = $("item-image-editor");
+    editor.replaceChildren();
+    const paths = item?.imagePaths || [];
+    editor.hidden = !paths.length;
+    paths.forEach((path, index) => {
+      const label = el("label", "item-image-option");
+      const image = el("img");
+      image.src = publicFileUrl("item-images", path);
+      image.alt = `登録済みの紹介画像${index + 1}`;
+      const checkbox = el("input");
+      checkbox.type = "checkbox";
+      checkbox.value = path;
+      label.append(image, checkbox, document.createTextNode("削除"));
+      editor.append(label);
+    });
+  }
+
+  function renderMarkdownPreview() {
+    const preview = $("item-description-preview");
+    if (typeof window.renderItemMarkdown === "function") {
+      preview.replaceChildren(window.renderItemMarkdown($("item-description").value));
+    }
+  }
+
   function startEdit(item) {
     $("item-id").value = item.id;
     $("item-title").value = item.title;
     $("item-category").value = item.category;
     $("item-description").value = item.description || "";
+    renderMarkdownPreview();
     $("item-version").value = item.version || "";
     $("item-tags").value = (item.tags || []).join(", ");
     $("item-url").value = item.downloadUrl;
     $("item-file").value = "";
+    $("item-images").value = "";
+    renderItemImageEditor(item);
     $("item-submit").textContent = "変更を保存";
     $("item-cancel").hidden = false;
     $("form-status").textContent = "";
@@ -269,6 +303,8 @@
   function stopEdit() {
     $("item-form").reset();
     $("item-id").value = "";
+    renderItemImageEditor(null);
+    renderMarkdownPreview();
     $("item-submit").textContent = "配布物を追加";
     $("item-cancel").hidden = true;
   }
@@ -282,12 +318,23 @@
     const old = id ? items.find((item) => item.id === id) : null;
     if (id && !old) { status.textContent = "編集する配布物が見つかりません。"; return; }
     const file = $("item-file").files[0];
+    const imageFiles = Array.from($("item-images").files);
+    const removedImagePaths = Array.from($("item-image-editor").querySelectorAll("input:checked")).map((input) => input.value);
+    const keptImagePaths = (old?.imagePaths || []).filter((path) => !removedImagePaths.includes(path));
     let url = $("item-url").value.trim();
     if (!file && !validHttpUrl(url)) { status.textContent = "配布ファイルか有効なURLを指定してください。"; return; }
     if (file && file.size > 50 * 1024 * 1024) { status.textContent = "ファイルは50 MB以下にしてください。"; return; }
+    if (keptImagePaths.length + imageFiles.length > 4) { status.textContent = "紹介画像は最大4枚までです。"; return; }
+    const imageTypes = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+    if (imageFiles.some((image) => !imageTypes[image.type] || image.size > 5 * 1024 * 1024)) {
+      status.textContent = "画像はPNG、JPEG、WebP、GIFのいずれかで、各5 MB以下にしてください。";
+      return;
+    }
     button.disabled = true;
-    status.textContent = file ? "アップロード中..." : "保存中...";
+    status.textContent = file || imageFiles.length ? "アップロード中..." : "保存中...";
     let newPath = null;
+    const newImagePaths = [];
+    let saved = false;
     try {
       let storagePath = old?.storagePath || null;
       if (file) {
@@ -300,21 +347,31 @@
       } else if (old && url !== old.downloadUrl) {
         storagePath = null;
       }
+      for (const image of imageFiles) {
+        const imagePath = `${crypto.randomUUID()}.${imageTypes[image.type]}`;
+        const { error } = await client.storage.from("item-images").upload(imagePath, image, { upsert: false, contentType: image.type });
+        if (error) throw error;
+        newImagePaths.push(imagePath);
+      }
       const payload = {
         title: $("item-title").value.trim(), category: $("item-category").value.trim(),
         description: $("item-description").value.trim(), version: $("item-version").value.trim(),
         tags: $("item-tags").value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
-        download_url: url, storage_path: storagePath, updated_at: new Date().toISOString()
+        download_url: url, storage_path: storagePath,
+        image_paths: [...keptImagePaths, ...newImagePaths], updated_at: new Date().toISOString()
       };
       const query = id ? client.from("items").update(payload).eq("id", id) : client.from("items").insert(payload);
       const { error } = await query;
       if (error) throw error;
+      saved = true;
       if (old?.storagePath && old.storagePath !== storagePath) await client.storage.from("downloads").remove([old.storagePath]);
+      if (removedImagePaths.length) await client.storage.from("item-images").remove(removedImagePaths);
       stopEdit();
       status.textContent = "保存しました。";
       await loadItems();
     } catch (error) {
-      if (newPath) await client.storage.from("downloads").remove([newPath]);
+      if (!saved && newPath) await client.storage.from("downloads").remove([newPath]);
+      if (!saved && newImagePaths.length) await client.storage.from("item-images").remove(newImagePaths);
       status.textContent = message(error);
     } finally {
       button.disabled = false;
@@ -539,6 +596,7 @@
   $("public-profile-close").addEventListener("click", () => $("public-profile-dialog").close());
   $("profile-form").addEventListener("submit", saveProfile);
   $("item-form").addEventListener("submit", saveItem);
+  $("item-description").addEventListener("input", renderMarkdownPreview);
   $("item-cancel").addEventListener("click", () => { stopEdit(); $("form-status").textContent = ""; });
   $("profile-logout").addEventListener("click", async () => { if (client) await client.auth.signOut(); $("my-page-dialog").close(); await refreshAuth(); });
   $("logout-button").addEventListener("click", async () => { if (client) await client.auth.signOut(); await refreshAuth(); });

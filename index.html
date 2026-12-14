@@ -8,10 +8,12 @@
     <title>KamabeSpace | 配布物</title>
     <link rel="stylesheet" href="./styles.css?v=download-count-1" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked@18.4.1/lib/marked.umd.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.1/dist/purify.min.js" defer></script>
     <script src="./supabase-config.js" defer></script>
     <script src="./data.js" defer></script>
-    <script src="./app.js?v=download-count-1" defer></script>
-    <script src="./admin.js?v=download-count-1" defer></script>
+    <script src="./app.js?v=images-markdown-1" defer></script>
+    <script src="./admin.js?v=images-markdown-1" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#items">配布物一覧へ移動</a>
@@ -35,9 +37,12 @@
         <form id="item-form" class="admin-form">
           <input id="item-id" type="hidden" />
           <div class="form-row"><label>名前 <input id="item-title" type="text" maxlength="120" required /></label><label>カテゴリ <input id="item-category" type="text" maxlength="40" placeholder="アプリ、素材など" required /></label></div>
-          <label>説明 <textarea id="item-description" rows="3" maxlength="1000"></textarea></label>
+          <label>説明（Markdown） <textarea id="item-description" rows="8" maxlength="10000" placeholder="## 特徴&#10;- できること&#10;- 使い方"></textarea><small>見出し、箇条書き、リンク、コードなどが使えます。HTMLは表示時に除去されます。</small></label>
+          <details class="markdown-preview"><summary>説明のプレビュー</summary><div id="item-description-preview"></div></details>
           <div class="form-row"><label>バージョン <input id="item-version" type="text" maxlength="30" placeholder="1.0.0" /></label><label>タグ <input id="item-tags" type="text" placeholder="カンマ区切り" /></label></div>
           <label>配布ファイル <input id="item-file" type="file" /><small>新規登録ではファイルかURLのどちらかを指定してください。編集時にファイルを選ぶと差し替えます。</small></label>
+          <label>紹介画像 <input id="item-images" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple /><small>最大4枚、各5 MBまで。編集時に追加できます。</small></label>
+          <div id="item-image-editor" class="item-image-editor" hidden></div>
           <label>配布URL <input id="item-url" type="url" placeholder="https://..." /><small>外部に置いたファイルを使う場合に入力します。</small></label>
           <div class="form-actions"><button class="primary-button" id="item-submit" type="submit">配布物を追加</button><button id="item-cancel" type="button" hidden>編集をやめる</button><span id="form-status" role="status"></span></div>
         </form>

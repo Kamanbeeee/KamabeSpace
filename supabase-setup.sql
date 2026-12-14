@@ -10,12 +10,13 @@ create table if not exists public.items (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 120),
   category text not null check (char_length(category) between 1 and 40),
-  description text not null default '' check (char_length(description) <= 1000),
+  description text not null default '' check (char_length(description) <= 10000),
   version text not null default '' check (char_length(version) <= 30),
   tags text[] not null default '{}',
   download_url text not null check (download_url ~* '^https?://'),
   download_count bigint not null default 0 check (download_count >= 0),
   storage_path text,
+  image_paths text[] not null default '{}' check (cardinality(image_paths) <= 4),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -208,6 +209,9 @@ on conflict (id) do nothing;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('avatars', 'avatars', true, 2097152, array['image/png','image/jpeg','image/webp','image/gif'])
 on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('item-images', 'item-images', true, 5242880, array['image/png','image/jpeg','image/webp','image/gif'])
+on conflict (id) do nothing;
 
 create policy "Admin can upload downloads" on storage.objects
   for insert to authenticated with check (
@@ -222,6 +226,22 @@ create policy "Admin can list downloads" on storage.objects
 create policy "Admin can remove downloads" on storage.objects
   for delete to authenticated using (
     bucket_id = 'downloads' and
+    exists (select 1 from public.site_admin where user_id = (select auth.uid()))
+  );
+
+create policy "Admin can upload item images" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'item-images' and
+    exists (select 1 from public.site_admin where user_id = (select auth.uid()))
+  );
+create policy "Admin can list item images" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'item-images' and
+    exists (select 1 from public.site_admin where user_id = (select auth.uid()))
+  );
+create policy "Admin can remove item images" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'item-images' and
     exists (select 1 from public.site_admin where user_id = (select auth.uid()))
   );
 

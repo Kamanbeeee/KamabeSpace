@@ -4,7 +4,7 @@
 
 ## できること
 
-- サイト管理者だけが配布物を追加・編集・削除し、ファイルをアップロードできます。
+- サイト管理者だけが配布物を追加・編集・削除し、ファイルと紹介画像（最大4枚）をアップロードできます。説明には Markdown を使えます。
 - 訪問者は配布物を見てダウンロードできます。カードにはダウンロードボタンを押した回数を表示します。
 - メールアドレスとパスワードで登録した人は、名前、アイコン、Discord・GitHub・X・YouTube のリンクをマイページに設定できます。
 - ログインした人はコメントを投稿・編集・削除できます。管理者はすべてのコメントを編集・削除できます。
@@ -26,6 +26,7 @@ insert into public.site_admin (user_id) values ('UID');
 `site_admin` は1行しか登録できません。ほかのアカウントが配布物を追加・編集することは、画面だけでなくデータベースの権限設定でも禁止されています。
 
 既存のデータベースにダウンロード数を追加する場合は、[supabase-download-count.sql](./supabase-download-count.sql) を SQL Editor で一度実行します。
+既存のデータベースに紹介画像と Markdown 説明を追加する場合は、[supabase-images-markdown.sql](./supabase-images-markdown.sql) を SQL Editor で一度実行します。
 
 ## 配布物の追加
 

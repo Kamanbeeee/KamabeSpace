@@ -39,6 +39,30 @@
     return element;
   }
 
+  function renderDescription(markdown) {
+    const description = createElement("div", "item-description markdown-body");
+    const source = markdown || "詳細を確認してダウンロードしてください。";
+    if (!window.marked?.parse || !window.DOMPurify?.sanitize) {
+      description.textContent = source;
+      description.classList.add("is-plain-text");
+      return description;
+    }
+    description.innerHTML = window.DOMPurify.sanitize(window.marked.parse(source, { gfm: true, breaks: true }), {
+      ALLOWED_TAGS: ["p", "br", "strong", "em", "del", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "blockquote", "pre", "code", "a", "hr", "table", "thead", "tbody", "tr", "th", "td"],
+      ALLOWED_ATTR: ["href", "title"]
+    });
+    for (const link of description.querySelectorAll("a")) {
+      if (!safeUrl(link.getAttribute("href") || "")) {
+        link.replaceWith(document.createTextNode(link.textContent));
+      } else {
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+      }
+    }
+    return description;
+  }
+  window.renderItemMarkdown = renderDescription;
+
   function renderFilters() {
     filterList.replaceChildren();
     for (const category of categories) {
@@ -95,8 +119,23 @@
     if (item.version) meta.append(createElement("span", "item-version", `v${item.version}`));
     const downloadCount = item.id ? createElement("span", "item-download-count", `ダウンロード ${Number(item.downloadCount) || 0}回`) : null;
     if (downloadCount) meta.append(downloadCount);
+    const gallery = createElement("div", "item-gallery");
+    for (const [index, url] of (Array.isArray(item.imageUrls) ? item.imageUrls : []).entries()) {
+      if (!safeUrl(url)) continue;
+      const imageLink = createElement("a", "item-image-link");
+      imageLink.href = url;
+      imageLink.target = "_blank";
+      imageLink.rel = "noopener noreferrer";
+      imageLink.setAttribute("aria-label", `${item.title}の紹介画像${index + 1}を開く`);
+      const image = createElement("img", "item-image");
+      image.src = url;
+      image.alt = `${item.title}の紹介画像${index + 1}`;
+      image.loading = "lazy";
+      imageLink.append(image);
+      gallery.append(imageLink);
+    }
     const title = createElement("h3", "item-title", item.title);
-    const description = createElement("p", "item-description", item.description || "詳細を確認してダウンロードしてください。");
+    const description = renderDescription(item.description);
     const tags = createElement("div", "item-tags");
     for (const tag of (Array.isArray(item.tags) ? item.tags : []).slice(0, 4)) tags.append(createElement("span", "item-tag", `#${tag}`));
     const link = createElement("a", "download-link", "ダウンロード");
@@ -118,7 +157,9 @@
       link.setAttribute("download", "");
       link.setAttribute("aria-label", `${item.title}をダウンロード（新しいタブで開く）`);
     }
-    card.append(meta, title, description, tags, link);
+    card.append(meta);
+    if (gallery.childElementCount) card.append(gallery);
+    card.append(title, description, tags, link);
     if (item.id) {
       const commentsButton = createElement("button", "comments-button", "コメントを見る");
       commentsButton.type = "button";
