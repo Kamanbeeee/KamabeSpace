@@ -12,6 +12,9 @@
   let authVersion = 0;
   const imageTypes = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
   let selectedImageUploads = [];
+  let selectedThumbnailUpload = null;
+  let removedImagePaths = new Set();
+  let removeThumbnail = false;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -53,6 +56,8 @@
       downloadCount: row.download_count,
       viewCount: row.view_count,
       storagePath: row.storage_path,
+      thumbnailPath: row.thumbnail_path || null,
+      thumbnailUrl: row.thumbnail_path ? publicFileUrl("item-images", row.thumbnail_path) : null,
       imagePaths: Array.isArray(row.image_paths) ? row.image_paths : [],
       imageUrls: Array.isArray(row.image_paths) ? row.image_paths.map((path) => publicFileUrl("item-images", path)) : [],
       createdAt: row.created_at
@@ -255,7 +260,7 @@
 
   async function deleteItem(item, editButton, deleteButton) {
     if (!client || !isAdmin) return;
-    const confirmed = window.confirm(`「${item.title}」を削除しますか？\nこの配布物のコメント、ファイル、紹介画像も削除されます。元に戻せません。`);
+    const confirmed = window.confirm(`「${item.title}」を削除しますか？\nこの配布物のコメント、ファイル、画像も削除されます。元に戻せません。`);
     if (!confirmed) return;
     const status = $("admin-list-status");
     editButton.disabled = true;
@@ -271,8 +276,9 @@
         const result = await client.storage.from("downloads").remove([item.storagePath]);
         if (result.error) fileErrors.push(result.error);
       }
-      if (item.imagePaths.length) {
-        const result = await client.storage.from("item-images").remove(item.imagePaths);
+      const imagePaths = [...new Set([...item.imagePaths, item.thumbnailPath].filter(Boolean))];
+      if (imagePaths.length) {
+        const result = await client.storage.from("item-images").remove(imagePaths);
         if (result.error) fileErrors.push(result.error);
       }
       await loadItems();
@@ -296,7 +302,7 @@
       const image = el("img");
       const imageUrl = publicFileUrl("item-images", path);
       image.src = imageUrl;
-      image.alt = `登録済みの紹介画像${index + 1}`;
+      image.alt = `登録済みの説明用画像${index + 1}`;
       const insert = el("button", "", "説明に挿入");
       insert.type = "button";
       insert.addEventListener("click", () => insertImageMarkdown(imageUrl));
@@ -304,6 +310,11 @@
       const checkbox = el("input");
       checkbox.type = "checkbox";
       checkbox.value = path;
+      checkbox.checked = removedImagePaths.has(path);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) removedImagePaths.add(path);
+        else removedImagePaths.delete(path);
+      });
       label.append(checkbox, document.createTextNode("削除"));
       option.append(image, insert, label);
       editor.append(option);
@@ -316,18 +327,58 @@
       const insert = el("button", "", "説明に挿入");
       insert.type = "button";
       insert.addEventListener("click", () => insertImageMarkdown(upload.url));
-      option.append(image, insert, el("span", "image-file-name", upload.file.name));
+      const remove = el("button", "", "選択を取り消す");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        URL.revokeObjectURL(upload.previewUrl);
+        selectedImageUploads = selectedImageUploads.filter((entry) => entry !== upload);
+        renderItemImageEditor(item);
+        renderMarkdownPreview();
+      });
+      option.append(image, insert, remove, el("span", "image-file-name", upload.file.name));
       editor.append(option);
     });
+  }
+
+  function renderThumbnailEditor(item) {
+    const editor = $("item-thumbnail-editor");
+    editor.replaceChildren();
+    editor.hidden = !item?.thumbnailPath && !selectedThumbnailUpload;
+    if (item?.thumbnailPath) {
+      const option = el("div", "item-image-option");
+      const image = el("img");
+      image.src = publicFileUrl("item-images", item.thumbnailPath);
+      image.alt = "現在のサムネイル";
+      const label = el("label");
+      const checkbox = el("input");
+      checkbox.type = "checkbox";
+      checkbox.id = "remove-thumbnail";
+      checkbox.checked = removeThumbnail;
+      checkbox.addEventListener("change", () => { removeThumbnail = checkbox.checked; });
+      label.append(checkbox, document.createTextNode("サムネイルを削除"));
+      option.append(image, label);
+      editor.append(option);
+    }
+    if (selectedThumbnailUpload) {
+      const option = el("div", "item-image-option");
+      const image = el("img");
+      image.src = selectedThumbnailUpload.previewUrl;
+      image.alt = "新しいサムネイル";
+      const remove = el("button", "", "選択を取り消す");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        clearSelectedThumbnailUpload();
+        $("item-thumbnail").value = "";
+        renderThumbnailEditor(item);
+      });
+      option.append(image, remove, el("span", "image-file-name", selectedThumbnailUpload.file.name));
+      editor.append(option);
+    }
   }
 
   function insertImageMarkdown(url) {
     const field = $("item-description");
     const snippet = `\n\n![画像](${url})\n\n`;
-    if (field.value.length - (field.selectionEnd - field.selectionStart) + snippet.length > field.maxLength) {
-      $("form-status").textContent = "説明が長すぎて画像を挿入できません。";
-      return;
-    }
     field.setRangeText(snippet, field.selectionStart, field.selectionEnd, "end");
     field.focus();
     renderMarkdownPreview();
@@ -338,15 +389,44 @@
     selectedImageUploads = [];
   }
 
+  function clearSelectedThumbnailUpload() {
+    if (selectedThumbnailUpload) URL.revokeObjectURL(selectedThumbnailUpload.previewUrl);
+    selectedThumbnailUpload = null;
+  }
+
+  function validImage(file) {
+    return !!file && !!imageTypes[file.type] && file.size <= 5 * 1024 * 1024;
+  }
+
+  function makeImageUpload(file) {
+    const path = `${crypto.randomUUID()}.${imageTypes[file.type]}`;
+    return { file, path, url: publicFileUrl("item-images", path), previewUrl: URL.createObjectURL(file) };
+  }
+
   function updateSelectedImageUploads() {
-    clearSelectedImageUploads();
-    selectedImageUploads = Array.from($("item-images").files).map((file) => {
-      const path = `${crypto.randomUUID()}.${imageTypes[file.type] || "bin"}`;
-      return { file, path, url: publicFileUrl("item-images", path), previewUrl: URL.createObjectURL(file) };
-    });
+    const files = Array.from($("item-images").files);
+    $("item-images").value = "";
+    if (files.some((file) => !validImage(file))) {
+      $("form-status").textContent = "画像はPNG、JPEG、WebP、GIFのいずれかで、各5 MB以下にしてください。";
+      return;
+    }
+    selectedImageUploads.push(...files.map(makeImageUpload));
     const current = items.find((item) => item.id === $("item-id").value);
     renderItemImageEditor(current);
     renderMarkdownPreview();
+  }
+
+  function updateSelectedThumbnailUpload() {
+    const file = $("item-thumbnail").files[0];
+    if (!file) return;
+    if (!validImage(file)) {
+      $("form-status").textContent = "サムネイルはPNG、JPEG、WebP、GIFのいずれかで、5 MB以下にしてください。";
+      $("item-thumbnail").value = "";
+      return;
+    }
+    clearSelectedThumbnailUpload();
+    selectedThumbnailUpload = makeImageUpload(file);
+    renderThumbnailEditor(items.find((item) => item.id === $("item-id").value));
   }
 
   function renderMarkdownPreview() {
@@ -359,6 +439,9 @@
 
   function startEdit(item) {
     clearSelectedImageUploads();
+    clearSelectedThumbnailUpload();
+    removedImagePaths = new Set();
+    removeThumbnail = false;
     $("item-id").value = item.id;
     $("item-title").value = item.title;
     $("item-category").value = item.category;
@@ -368,7 +451,9 @@
     $("item-tags").value = (item.tags || []).join(", ");
     $("item-url").value = item.downloadUrl;
     $("item-file").value = "";
+    $("item-thumbnail").value = "";
     $("item-images").value = "";
+    renderThumbnailEditor(item);
     renderItemImageEditor(item);
     $("item-submit").textContent = "変更を保存";
     $("item-cancel").hidden = false;
@@ -380,6 +465,10 @@
     $("item-form").reset();
     $("item-id").value = "";
     clearSelectedImageUploads();
+    clearSelectedThumbnailUpload();
+    removedImagePaths = new Set();
+    removeThumbnail = false;
+    renderThumbnailEditor(null);
     renderItemImageEditor(null);
     renderMarkdownPreview();
     $("item-submit").textContent = "配布物を追加";
@@ -396,13 +485,11 @@
     if (id && !old) { status.textContent = "編集する配布物が見つかりません。"; return; }
     const file = $("item-file").files[0];
     const imageFiles = selectedImageUploads.map((upload) => upload.file);
-    const removedImagePaths = Array.from($("item-image-editor").querySelectorAll("input:checked")).map((input) => input.value);
-    const keptImagePaths = (old?.imagePaths || []).filter((path) => !removedImagePaths.includes(path));
+    const keptImagePaths = (old?.imagePaths || []).filter((path) => !removedImagePaths.has(path));
     let url = $("item-url").value.trim();
     if (!file && !validHttpUrl(url)) { status.textContent = "配布ファイルか有効なURLを指定してください。"; return; }
     if (file && file.size > 50 * 1024 * 1024) { status.textContent = "ファイルは50 MB以下にしてください。"; return; }
-    if (keptImagePaths.length + imageFiles.length > 4) { status.textContent = "紹介画像は最大4枚までです。"; return; }
-    if (imageFiles.some((image) => !imageTypes[image.type] || image.size > 5 * 1024 * 1024)) {
+    if (imageFiles.some((image) => !validImage(image)) || (selectedThumbnailUpload && !validImage(selectedThumbnailUpload.file))) {
       status.textContent = "画像はPNG、JPEG、WebP、GIFのいずれかで、各5 MB以下にしてください。";
       return;
     }
@@ -415,7 +502,7 @@
       return;
     }
     button.disabled = true;
-    status.textContent = file || imageFiles.length ? "アップロード中..." : "保存中...";
+    status.textContent = file || imageFiles.length || selectedThumbnailUpload ? "アップロード中..." : "保存中...";
     let newPath = null;
     const newImagePaths = [];
     let saved = false;
@@ -436,19 +523,29 @@
         if (error) throw error;
         newImagePaths.push(upload.path);
       }
+      if (selectedThumbnailUpload) {
+        const upload = selectedThumbnailUpload;
+        const { error } = await client.storage.from("item-images").upload(upload.path, upload.file, { upsert: false, contentType: upload.file.type });
+        if (error) throw error;
+        newImagePaths.push(upload.path);
+      }
+      const thumbnailPath = selectedThumbnailUpload?.path || (removeThumbnail ? null : old?.thumbnailPath || null);
+      const imagePaths = [...keptImagePaths, ...selectedImageUploads.map((upload) => upload.path)];
       const payload = {
         title: $("item-title").value.trim(), category: $("item-category").value.trim(),
         description, version: $("item-version").value.trim(),
         tags: $("item-tags").value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
         download_url: url, storage_path: storagePath,
-        image_paths: [...keptImagePaths, ...newImagePaths], updated_at: new Date().toISOString()
+        thumbnail_path: thumbnailPath, image_paths: imagePaths, updated_at: new Date().toISOString()
       };
       const query = id ? client.from("items").update(payload).eq("id", id) : client.from("items").insert(payload);
       const { error } = await query;
       if (error) throw error;
       saved = true;
       if (old?.storagePath && old.storagePath !== storagePath) await client.storage.from("downloads").remove([old.storagePath]);
-      if (removedImagePaths.length) await client.storage.from("item-images").remove(removedImagePaths);
+      const unusedImagePaths = [...new Set([...removedImagePaths, ...(old?.thumbnailPath && old.thumbnailPath !== thumbnailPath ? [old.thumbnailPath] : [])])]
+        .filter((path) => path !== thumbnailPath && !imagePaths.includes(path));
+      if (unusedImagePaths.length) await client.storage.from("item-images").remove(unusedImagePaths);
       stopEdit();
       status.textContent = "保存しました。";
       await loadItems();
@@ -680,6 +777,7 @@
   $("profile-form").addEventListener("submit", saveProfile);
   $("item-form").addEventListener("submit", saveItem);
   $("item-description").addEventListener("input", renderMarkdownPreview);
+  $("item-thumbnail").addEventListener("change", updateSelectedThumbnailUpload);
   $("item-images").addEventListener("change", updateSelectedImageUploads);
   $("item-cancel").addEventListener("click", () => { stopEdit(); $("form-status").textContent = ""; });
   $("profile-logout").addEventListener("click", async () => { if (client) await client.auth.signOut(); $("my-page-dialog").close(); await refreshAuth(); });

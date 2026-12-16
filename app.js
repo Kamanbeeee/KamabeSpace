@@ -156,11 +156,10 @@
     const arrow = createElement("span", "item-card-arrow", "↗");
     arrow.setAttribute("aria-hidden", "true");
     meta.append(arrow);
-    const firstImage = (Array.isArray(item.imageUrls) ? item.imageUrls : []).find(safeUrl);
-    if (firstImage) {
+    if (item.thumbnailUrl && safeUrl(item.thumbnailUrl)) {
       const image = createElement("img", "item-card-image");
-      image.src = firstImage;
-      image.alt = `${item.title}の紹介画像`;
+      image.src = item.thumbnailUrl;
+      image.alt = `${item.title}のサムネイル`;
       image.loading = "lazy";
       card.append(image);
     }

@@ -10,14 +10,15 @@ create table if not exists public.items (
   id uuid primary key default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 120),
   category text not null check (char_length(category) between 1 and 40),
-  description text not null default '' check (char_length(description) <= 10000),
+  description text not null default '',
   version text not null default '' check (char_length(version) <= 30),
   tags text[] not null default '{}',
   download_url text not null check (download_url ~* '^https?://'),
   download_count bigint not null default 0 check (download_count >= 0),
   view_count bigint not null default 0 check (view_count >= 0),
   storage_path text,
-  image_paths text[] not null default '{}' check (cardinality(image_paths) <= 4),
+  thumbnail_path text,
+  image_paths text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
