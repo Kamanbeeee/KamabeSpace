@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="560" viewBox="0 0 640 560">
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.58" numOctaves="3" seed="12" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.17"/></feComponentTransfer>
+  </filter>
+  <rect width="640" height="560" fill="#74643f" filter="url(#grain)"/>
+  <g fill="none" stroke="#8f7a53" stroke-linecap="round" opacity="0.19">
+    <path d="M19 42l39 2M101 83l31-3M216 26l57 5M391 68l42-2M546 39l58 3M44 161l46-4M176 140l37 2M289 173l52-3M484 135l46 5M561 185l42-1M12 281l54 3M125 247l39-2M246 301l62 4M389 251l35-4M521 312l67 1M65 397l39 1M183 363l51-5M330 416l36 2M456 382l44-1M566 427l45 3M24 511l47-2M261 502l40 2M483 514l66-4"/>
+  </g>
+  <g fill="#ba9344" opacity="0.78">
+    <path d="M83 51l7-3 5 4-4 6-8 1-3-4zM277 97l5-2 3 5-4 4-5-1zM511 72l10-3 7 6-4 8-9 2-7-5zM35 221l5-2 4 3-2 5-6 1zM396 203l8-4 5 6-3 6-9 1-4-5zM569 263l6-2 3 5-4 5-5-1zM167 319l11-4 6 4-4 10-9 2-6-5zM334 349l5-3 4 4-1 6-6 1-3-3zM604 362l7-2 3 5-4 6-7-2zM76 477l8-3 6 4-4 8-8 1-4-4zM442 458l10-4 5 4-2 8-9 3-5-4z"/>
+  </g>
+  <g fill="#d9b96b" opacity="0.8">
+    <path d="M91 50l4 2-3 5-4 1zM517 71l7 4-2 7-7 2 2-6zM399 202l5-2 5 5-2 4-7 2zM171 318l9-2 3 4-4 5-9 1zM446 456l7-2 4 5-2 4-8 3z"/>
+  </g>
+</svg>
