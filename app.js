@@ -237,6 +237,7 @@
     const content = [title, counts];
     if (gallery.childElementCount) content.push(gallery);
     content.push(description, tags, link);
+    if (item.id && window.kamabeReactions) content.push(window.kamabeReactions.mount("item", item.id, item.id));
     if (item.id) {
       const commentsButton = createElement("button", "comments-button", "コメントを見る");
       commentsButton.type = "button";
@@ -295,6 +296,7 @@
   function openDetail(item, updateUrl = false) {
     if (updateUrl) history.pushState(null, "", itemPath(item));
     renderDetail(item);
+    if (item.id) window.kamabeReactions?.load(item.id);
     if (!detailDialog.open) detailDialog.showModal();
     document.title = `${item.title} | ${data.name || "KamabeSpace"}`;
     if (item.id && typeof window.recordItemView === "function") {

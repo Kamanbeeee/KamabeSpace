@@ -9,6 +9,7 @@
 - メールアドレスとパスワードで登録した人は、名前、アイコン、Discord・GitHub・X・YouTube のリンクをマイページに設定できます。
 - ログインした人はコメントを投稿・編集・削除できます。管理者はすべてのコメントを編集・削除できます。
 - ログインなしのコメントでは名前を省略できます。その場合は「匿名さん」と表示します。ゲストコメントの編集用の鍵は投稿したブラウザに保存されます。ブラウザのデータを消すと編集・削除はできなくなります。
+- 配布物とコメントには、ログインなしでも絵文字リアクションを付けられます。同じ絵文字をもう一度押すと取り消せます。ゲストの識別子はブラウザに保存されるため、保存データを消した場合や別の端末では別の訪問者として扱われます。
 
 ## Supabase の設定
 
@@ -27,7 +28,7 @@ insert into public.site_admin (user_id) values ('UID');
 
 既存のデータベースにダウンロード数を追加する場合は、[supabase-download-count.sql](./supabase-download-count.sql) を SQL Editor で一度実行します。
 既存のデータベースに紹介画像と Markdown 説明を追加する場合は、[supabase-images-markdown.sql](./supabase-images-markdown.sql) を SQL Editor で一度実行します。サムネイルを分けて画像の枚数制限を解除する場合は、[supabase-separate-images.sql](./supabase-separate-images.sql) を一度実行します。
-既存のデータベースに閲覧数を追加する場合は、[supabase-view-count.sql](./supabase-view-count.sql) を SQL Editor で一度実行します。説明用動画を追加する場合は、[supabase-videos.sql](./supabase-videos.sql) を一度実行します。
+既存のデータベースに閲覧数を追加する場合は、[supabase-view-count.sql](./supabase-view-count.sql) を SQL Editor で一度実行します。説明用動画を追加する場合は、[supabase-videos.sql](./supabase-videos.sql) を一度実行します。絵文字リアクションを使うには、[supabase-reactions.sql](./supabase-reactions.sql) を SQL Editor で一度実行します。
 
 ## 配布物の追加
 

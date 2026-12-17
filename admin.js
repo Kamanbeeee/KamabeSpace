@@ -748,6 +748,7 @@
     if (!data.length) panel.append(el("p", "comments-status", "まだコメントはありません。"));
     for (const row of data) panel.append(renderComment(row, profiles.get(row.author_id), itemId, panel));
     panel.append(createCommentForm(itemId, panel));
+    window.kamabeReactions?.load(itemId);
   }
 
   function renderComment(row, profile, itemId, panel) {
@@ -774,6 +775,7 @@
     top.append(el("time", "comment-date", new Date(row.created_at).toLocaleDateString("ja-JP")));
     const body = el("p", "comment-body", row.body);
     article.append(top, body);
+    if (window.kamabeReactions) article.append(window.kamabeReactions.mount("comment", row.id, itemId));
     if ((currentUser && row.author_id === currentUser.id) || isAdmin || (!row.author_id && guestSecret(row.id))) {
       const actions = el("div", "comment-actions");
       const edit = el("button", "", "編集");

@@ -160,3 +160,13 @@ dialog{border-color:#b9a06d;border-radius:3px;background:#f7f0df;color:var(--tex
 #admin-content{padding-top:18px}
 @media(max-width:650px){.admin-heading{gap:12px;flex-wrap:wrap}.admin-heading-actions{width:100%}.admin-heading-actions button{flex:1}.admin.is-expanded{width:calc(100% - 48px)}}
 @media(prefers-reduced-motion:reduce){.admin{transition:none}}
+
+/* 絵文字リアクション */
+.reactions{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.reactions-item{margin:22px 0 0;padding:18px 0 0;border-top:1px solid #c9bb97}
+.reactions-comment{margin:10px 0 2px}
+.reaction-button{display:inline-flex;align-items:center;gap:5px;min-width:52px;justify-content:center;padding:6px 10px;border:1px solid #b9a77e;border-radius:20px;background:#fffaf0b8;color:#3b2c19;font-size:13px;line-height:1.25;cursor:pointer}
+.reaction-button:hover{border-color:#9a7434;background:#f4e7c8}
+.reaction-button.is-selected{border-color:#9a7434;background:#e9d49f;box-shadow:inset 0 0 0 1px #fff6dc}
+.reaction-button:disabled{opacity:.65;cursor:wait}
+.reactions-comment .reaction-button{min-width:45px;padding:4px 8px;font-size:12px}
