@@ -146,3 +146,17 @@ dialog{border-color:#b9a06d;border-radius:3px;background:#f7f0df;color:var(--tex
 .item-image-option label{color:#403426}.admin-list-item .delete-button{border-color:#9b5e4e;color:#783c2c}.admin-list-item .delete-button:hover{background:#f0ddd2}
 @media(max-width:650px){.brand{font-size:19px}.intro{padding:75px 0 83px}.intro h1{font-size:52px}.gold-leaf span:nth-child(5),.gold-leaf span:nth-child(8){display:none}}
 @media(prefers-reduced-motion:reduce){.gold-leaf span{animation:none;top:var(--rest);transform:rotate(20deg)}}
+
+/* 管理画面は必要なときだけ開く */
+.admin{width:min(520px,calc(100% - 48px));padding-bottom:30px;transition:width .2s ease}
+.admin.is-expanded{width:min(1180px,calc(100% - 48px));padding-bottom:80px}
+.admin-heading{align-items:center;margin:0;padding:14px 18px;border:1px solid #c8b78d;border-radius:2px;background:#f9f4e7d9;box-shadow:inset 0 0 0 1px #fffcf2,0 7px 22px #725a2812}
+.admin-heading h2{margin:0;font-size:18px}
+.admin-heading p{margin-top:4px}
+.admin:not(.is-expanded) .admin-heading p{display:none}
+.admin-heading-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.admin-heading #admin-toggle{border-color:#a17a33;background:#b28b49;color:#17120b;font-weight:700}
+.admin-heading #admin-toggle:hover{background:#c59c54}
+#admin-content{padding-top:18px}
+@media(max-width:650px){.admin-heading{gap:12px;flex-wrap:wrap}.admin-heading-actions{width:100%}.admin-heading-actions button{flex:1}.admin.is-expanded{width:calc(100% - 48px)}}
+@media(prefers-reduced-motion:reduce){.admin{transition:none}}

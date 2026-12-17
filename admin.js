@@ -116,10 +116,18 @@
   function renderAuth() {
     $("login-open").textContent = currentUser ? "マイページ" : "ログイン";
     $("admin-panel").hidden = !isAdmin;
+    if (!isAdmin) setAdminExpanded(false);
     if (isAdmin) {
       $("admin-user").textContent = currentUser.email || "管理者";
       renderAdminList();
     }
+  }
+
+  function setAdminExpanded(expanded) {
+    $("admin-content").hidden = !expanded;
+    $("admin-panel").classList.toggle("is-expanded", expanded);
+    $("admin-toggle").setAttribute("aria-expanded", String(expanded));
+    $("admin-toggle").textContent = expanded ? "管理を閉じる" : "管理を開く";
   }
 
   async function refreshAuth() {
@@ -525,6 +533,7 @@
   }
 
   function startEdit(item) {
+    setAdminExpanded(true);
     clearSelectedImageUploads();
     clearSelectedVideoUploads();
     clearSelectedThumbnailUpload();
@@ -891,6 +900,7 @@
   $("public-profile-close").addEventListener("click", () => $("public-profile-dialog").close());
   $("profile-form").addEventListener("submit", saveProfile);
   $("item-form").addEventListener("submit", saveItem);
+  $("admin-toggle").addEventListener("click", () => setAdminExpanded($("admin-content").hidden));
   $("item-description").addEventListener("input", renderMarkdownPreview);
   $("item-thumbnail").addEventListener("change", updateSelectedThumbnailUpload);
   $("item-images").addEventListener("change", updateSelectedImageUploads);
