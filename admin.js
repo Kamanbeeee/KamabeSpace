@@ -11,9 +11,12 @@
   let items = [];
   let authVersion = 0;
   const imageTypes = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
+  const videoTypes = { "video/mp4": "mp4", "video/webm": "webm" };
   let selectedImageUploads = [];
+  let selectedVideoUploads = [];
   let selectedThumbnailUpload = null;
   let removedImagePaths = new Set();
+  let removedVideoPaths = new Set();
   let removeThumbnail = false;
 
   function el(tag, className, text) {
@@ -60,6 +63,7 @@
       thumbnailUrl: row.thumbnail_path ? publicFileUrl("item-images", row.thumbnail_path) : null,
       imagePaths: Array.isArray(row.image_paths) ? row.image_paths : [],
       imageUrls: Array.isArray(row.image_paths) ? row.image_paths.map((path) => publicFileUrl("item-images", path)) : [],
+      videoPaths: Array.isArray(row.video_paths) ? row.video_paths : [],
       createdAt: row.created_at
     };
   }
@@ -260,7 +264,7 @@
 
   async function deleteItem(item, editButton, deleteButton) {
     if (!client || !isAdmin) return;
-    const confirmed = window.confirm(`「${item.title}」を削除しますか？\nこの配布物のコメント、ファイル、画像も削除されます。元に戻せません。`);
+    const confirmed = window.confirm(`「${item.title}」を削除しますか？\nこの配布物のコメント、ファイル、画像、動画も削除されます。元に戻せません。`);
     if (!confirmed) return;
     const status = $("admin-list-status");
     editButton.disabled = true;
@@ -279,6 +283,10 @@
       const imagePaths = [...new Set([...item.imagePaths, item.thumbnailPath].filter(Boolean))];
       if (imagePaths.length) {
         const result = await client.storage.from("item-images").remove(imagePaths);
+        if (result.error) fileErrors.push(result.error);
+      }
+      if (item.videoPaths.length) {
+        const result = await client.storage.from("item-videos").remove(item.videoPaths);
         if (result.error) fileErrors.push(result.error);
       }
       await loadItems();
@@ -376,17 +384,74 @@
     }
   }
 
-  function insertImageMarkdown(url) {
+  function renderItemVideoEditor(item) {
+    const editor = $("item-video-editor");
+    editor.replaceChildren();
+    const paths = item?.videoPaths || [];
+    editor.hidden = !paths.length && !selectedVideoUploads.length;
+    paths.forEach((path, index) => {
+      const option = el("div", "item-image-option");
+      const videoUrl = publicFileUrl("item-videos", path);
+      const video = el("video");
+      video.src = videoUrl;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", `登録済みの説明用動画${index + 1}`);
+      const insert = el("button", "", "説明に挿入");
+      insert.type = "button";
+      insert.addEventListener("click", () => insertMediaMarkdown("動画", videoUrl));
+      const label = el("label");
+      const checkbox = el("input");
+      checkbox.type = "checkbox";
+      checkbox.value = path;
+      checkbox.checked = removedVideoPaths.has(path);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) removedVideoPaths.add(path);
+        else removedVideoPaths.delete(path);
+      });
+      label.append(checkbox, document.createTextNode("削除"));
+      option.append(video, insert, label);
+      editor.append(option);
+    });
+    selectedVideoUploads.forEach((upload, index) => {
+      const option = el("div", "item-image-option");
+      const video = el("video");
+      video.src = upload.previewUrl;
+      video.preload = "metadata";
+      video.setAttribute("aria-label", `新しく選んだ動画${index + 1}`);
+      const insert = el("button", "", "説明に挿入");
+      insert.type = "button";
+      insert.addEventListener("click", () => insertMediaMarkdown("動画", upload.url));
+      const remove = el("button", "", "選択を取り消す");
+      remove.type = "button";
+      remove.addEventListener("click", () => {
+        URL.revokeObjectURL(upload.previewUrl);
+        selectedVideoUploads = selectedVideoUploads.filter((entry) => entry !== upload);
+        renderItemVideoEditor(item);
+        renderMarkdownPreview();
+      });
+      option.append(video, insert, remove, el("span", "image-file-name", upload.file.name));
+      editor.append(option);
+    });
+  }
+
+  function insertMediaMarkdown(label, url) {
     const field = $("item-description");
-    const snippet = `\n\n![画像](${url})\n\n`;
+    const snippet = `\n\n![${label}](${url})\n\n`;
     field.setRangeText(snippet, field.selectionStart, field.selectionEnd, "end");
     field.focus();
     renderMarkdownPreview();
   }
 
+  function insertImageMarkdown(url) { insertMediaMarkdown("画像", url); }
+
   function clearSelectedImageUploads() {
     selectedImageUploads.forEach((upload) => URL.revokeObjectURL(upload.previewUrl));
     selectedImageUploads = [];
+  }
+
+  function clearSelectedVideoUploads() {
+    selectedVideoUploads.forEach((upload) => URL.revokeObjectURL(upload.previewUrl));
+    selectedVideoUploads = [];
   }
 
   function clearSelectedThumbnailUpload() {
@@ -403,6 +468,15 @@
     return { file, path, url: publicFileUrl("item-images", path), previewUrl: URL.createObjectURL(file) };
   }
 
+  function validVideo(file) {
+    return !!file && !!videoTypes[file.type] && file.size <= 50 * 1024 * 1024;
+  }
+
+  function makeVideoUpload(file) {
+    const path = `${crypto.randomUUID()}.${videoTypes[file.type]}`;
+    return { file, path, url: publicFileUrl("item-videos", path), previewUrl: URL.createObjectURL(file) };
+  }
+
   function updateSelectedImageUploads() {
     const files = Array.from($("item-images").files);
     $("item-images").value = "";
@@ -413,6 +487,19 @@
     selectedImageUploads.push(...files.map(makeImageUpload));
     const current = items.find((item) => item.id === $("item-id").value);
     renderItemImageEditor(current);
+    renderMarkdownPreview();
+  }
+
+  function updateSelectedVideoUploads() {
+    const files = Array.from($("item-videos").files);
+    $("item-videos").value = "";
+    if (files.some((file) => !validVideo(file))) {
+      $("form-status").textContent = "動画はMP4またはWebMで、1本50 MB以下にしてください。";
+      return;
+    }
+    selectedVideoUploads.push(...files.map(makeVideoUpload));
+    const current = items.find((item) => item.id === $("item-id").value);
+    renderItemVideoEditor(current);
     renderMarkdownPreview();
   }
 
@@ -432,15 +519,17 @@
   function renderMarkdownPreview() {
     const preview = $("item-description-preview");
     if (typeof window.renderItemMarkdown === "function") {
-      const localImages = Object.fromEntries(selectedImageUploads.map((upload) => [upload.url, upload.previewUrl]));
-      preview.replaceChildren(window.renderItemMarkdown($("item-description").value, localImages));
+      const localMedia = Object.fromEntries([...selectedImageUploads, ...selectedVideoUploads].map((upload) => [upload.url, upload.previewUrl]));
+      preview.replaceChildren(window.renderItemMarkdown($("item-description").value, localMedia));
     }
   }
 
   function startEdit(item) {
     clearSelectedImageUploads();
+    clearSelectedVideoUploads();
     clearSelectedThumbnailUpload();
     removedImagePaths = new Set();
+    removedVideoPaths = new Set();
     removeThumbnail = false;
     $("item-id").value = item.id;
     $("item-title").value = item.title;
@@ -453,8 +542,10 @@
     $("item-file").value = "";
     $("item-thumbnail").value = "";
     $("item-images").value = "";
+    $("item-videos").value = "";
     renderThumbnailEditor(item);
     renderItemImageEditor(item);
+    renderItemVideoEditor(item);
     $("item-submit").textContent = "変更を保存";
     $("item-cancel").hidden = false;
     $("form-status").textContent = "";
@@ -465,11 +556,14 @@
     $("item-form").reset();
     $("item-id").value = "";
     clearSelectedImageUploads();
+    clearSelectedVideoUploads();
     clearSelectedThumbnailUpload();
     removedImagePaths = new Set();
+    removedVideoPaths = new Set();
     removeThumbnail = false;
     renderThumbnailEditor(null);
     renderItemImageEditor(null);
+    renderItemVideoEditor(null);
     renderMarkdownPreview();
     $("item-submit").textContent = "配布物を追加";
     $("item-cancel").hidden = true;
@@ -485,12 +579,18 @@
     if (id && !old) { status.textContent = "編集する配布物が見つかりません。"; return; }
     const file = $("item-file").files[0];
     const imageFiles = selectedImageUploads.map((upload) => upload.file);
+    const videoFiles = selectedVideoUploads.map((upload) => upload.file);
     const keptImagePaths = (old?.imagePaths || []).filter((path) => !removedImagePaths.has(path));
+    const keptVideoPaths = (old?.videoPaths || []).filter((path) => !removedVideoPaths.has(path));
     let url = $("item-url").value.trim();
     if (!file && !validHttpUrl(url)) { status.textContent = "配布ファイルか有効なURLを指定してください。"; return; }
     if (file && file.size > 50 * 1024 * 1024) { status.textContent = "ファイルは50 MB以下にしてください。"; return; }
     if (imageFiles.some((image) => !validImage(image)) || (selectedThumbnailUpload && !validImage(selectedThumbnailUpload.file))) {
       status.textContent = "画像はPNG、JPEG、WebP、GIFのいずれかで、各5 MB以下にしてください。";
+      return;
+    }
+    if (videoFiles.some((video) => !validVideo(video))) {
+      status.textContent = "動画はMP4またはWebMで、1本50 MB以下にしてください。";
       return;
     }
     const description = $("item-description").value.trim();
@@ -501,10 +601,17 @@
       status.textContent = "説明内に、削除または選択解除した画像があります。画像を選び直すか、説明からその画像を外してください。";
       return;
     }
+    const allowedVideoUrls = new Set([...keptVideoPaths, ...selectedVideoUploads.map((upload) => upload.path)].map((path) => publicFileUrl("item-videos", path)));
+    const ownVideoBase = `${config.url.replace(/\/$/, "")}/storage/v1/object/public/item-videos/`;
+    if (embeddedImageUrls.some((videoUrl) => videoUrl.startsWith(ownVideoBase) && !allowedVideoUrls.has(videoUrl))) {
+      status.textContent = "説明内に、削除または選択解除した動画があります。動画を選び直すか、説明からその動画を外してください。";
+      return;
+    }
     button.disabled = true;
-    status.textContent = file || imageFiles.length || selectedThumbnailUpload ? "アップロード中..." : "保存中...";
+    status.textContent = file || imageFiles.length || videoFiles.length || selectedThumbnailUpload ? "アップロード中..." : "保存中...";
     let newPath = null;
     const newImagePaths = [];
+    const newVideoPaths = [];
     let saved = false;
     try {
       let storagePath = old?.storagePath || null;
@@ -529,14 +636,20 @@
         if (error) throw error;
         newImagePaths.push(upload.path);
       }
+      for (const upload of selectedVideoUploads) {
+        const { error } = await client.storage.from("item-videos").upload(upload.path, upload.file, { upsert: false, contentType: upload.file.type });
+        if (error) throw error;
+        newVideoPaths.push(upload.path);
+      }
       const thumbnailPath = selectedThumbnailUpload?.path || (removeThumbnail ? null : old?.thumbnailPath || null);
       const imagePaths = [...keptImagePaths, ...selectedImageUploads.map((upload) => upload.path)];
+      const videoPaths = [...keptVideoPaths, ...newVideoPaths];
       const payload = {
         title: $("item-title").value.trim(), category: $("item-category").value.trim(),
         description, version: $("item-version").value.trim(),
         tags: $("item-tags").value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10),
         download_url: url, storage_path: storagePath,
-        thumbnail_path: thumbnailPath, image_paths: imagePaths, updated_at: new Date().toISOString()
+        thumbnail_path: thumbnailPath, image_paths: imagePaths, video_paths: videoPaths, updated_at: new Date().toISOString()
       };
       const query = id ? client.from("items").update(payload).eq("id", id) : client.from("items").insert(payload);
       const { error } = await query;
@@ -546,12 +659,14 @@
       const unusedImagePaths = [...new Set([...removedImagePaths, ...(old?.thumbnailPath && old.thumbnailPath !== thumbnailPath ? [old.thumbnailPath] : [])])]
         .filter((path) => path !== thumbnailPath && !imagePaths.includes(path));
       if (unusedImagePaths.length) await client.storage.from("item-images").remove(unusedImagePaths);
+      if (removedVideoPaths.size) await client.storage.from("item-videos").remove([...removedVideoPaths]);
       stopEdit();
       status.textContent = "保存しました。";
       await loadItems();
     } catch (error) {
       if (!saved && newPath) await client.storage.from("downloads").remove([newPath]);
       if (!saved && newImagePaths.length) await client.storage.from("item-images").remove(newImagePaths);
+      if (!saved && newVideoPaths.length) await client.storage.from("item-videos").remove(newVideoPaths);
       status.textContent = message(error);
     } finally {
       button.disabled = false;
@@ -779,6 +894,7 @@
   $("item-description").addEventListener("input", renderMarkdownPreview);
   $("item-thumbnail").addEventListener("change", updateSelectedThumbnailUpload);
   $("item-images").addEventListener("change", updateSelectedImageUploads);
+  $("item-videos").addEventListener("change", updateSelectedVideoUploads);
   $("item-cancel").addEventListener("click", () => { stopEdit(); $("form-status").textContent = ""; });
   $("profile-logout").addEventListener("click", async () => { if (client) await client.auth.signOut(); $("my-page-dialog").close(); await refreshAuth(); });
   $("logout-button").addEventListener("click", async () => { if (client) await client.auth.signOut(); await refreshAuth(); });

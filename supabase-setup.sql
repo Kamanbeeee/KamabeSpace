@@ -19,6 +19,7 @@ create table if not exists public.items (
   storage_path text,
   thumbnail_path text,
   image_paths text[] not null default '{}',
+  video_paths text[] not null default '{}',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -229,6 +230,9 @@ on conflict (id) do nothing;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('item-images', 'item-images', true, 5242880, array['image/png','image/jpeg','image/webp','image/gif'])
 on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('item-videos', 'item-videos', true, 52428800, array['video/mp4','video/webm'])
+on conflict (id) do nothing;
 
 create policy "Admin can upload downloads" on storage.objects
   for insert to authenticated with check (
@@ -259,6 +263,22 @@ create policy "Admin can list item images" on storage.objects
 create policy "Admin can remove item images" on storage.objects
   for delete to authenticated using (
     bucket_id = 'item-images' and
+    exists (select 1 from public.site_admin where user_id = (select auth.uid()))
+  );
+
+create policy "Admin can upload item videos" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'item-videos' and
+    exists (select 1 from public.site_admin where user_id = (select auth.uid()))
+  );
+create policy "Admin can list item videos" on storage.objects
+  for select to authenticated using (
+    bucket_id = 'item-videos' and
+    exists (select 1 from public.site_admin where user_id = (select auth.uid()))
+  );
+create policy "Admin can remove item videos" on storage.objects
+  for delete to authenticated using (
+    bucket_id = 'item-videos' and
     exists (select 1 from public.site_admin where user_id = (select auth.uid()))
   );
 

@@ -50,7 +50,7 @@
     return element;
   }
 
-  function renderDescription(markdown, previewImages = {}) {
+  function renderDescription(markdown, previewMedia = {}) {
     const description = createElement("div", "item-description markdown-body");
     const source = markdown || "詳細を確認してダウンロードしてください。";
     if (!window.marked?.parse || !window.DOMPurify?.sanitize) {
@@ -63,7 +63,7 @@
       ALLOWED_ATTR: ["href", "src", "alt", "title"]
     });
     for (const link of description.querySelectorAll("a")) {
-      if (!safeUrl(link.getAttribute("href") || "")) {
+      if (!link.getAttribute("href") || !safeUrl(link.getAttribute("href"))) {
         link.replaceWith(document.createTextNode(link.textContent));
       } else {
         link.target = "_blank";
@@ -72,11 +72,21 @@
     }
     for (const image of description.querySelectorAll("img")) {
       const sourceUrl = image.getAttribute("src") || "";
-      if (!safeUrl(sourceUrl)) {
+      if (!sourceUrl || !safeUrl(sourceUrl)) {
         image.replaceWith(document.createTextNode(image.alt || "画像"));
         continue;
       }
-      if (previewImages[sourceUrl]) image.src = previewImages[sourceUrl];
+      if (image.alt === "動画") {
+        const video = createElement("video", "item-inline-video");
+        video.src = previewMedia[sourceUrl] || sourceUrl;
+        video.controls = true;
+        video.preload = "metadata";
+        video.playsInline = true;
+        video.setAttribute("aria-label", "説明用動画");
+        image.replaceWith(video);
+        continue;
+      }
+      if (previewMedia[sourceUrl]) image.src = previewMedia[sourceUrl];
       image.loading = "lazy";
     }
     return description;
