@@ -1,9 +1,8 @@
 (() => {
   "use strict";
 
-  const config = window.kamabeConfig || {};
-  const ready = /^https:\/\/.+\.supabase\.co\/?$/.test(config.url || "") && !!config.publishableKey && !!window.supabase?.createClient;
-  const client = ready ? window.supabase.createClient(config.url, config.publishableKey) : null;
+  let client = null;
+  let pendingItemId = null;
   const options = [
     ["👍", "いいね"], ["❤️", "ハート"], ["😂", "おもしろい"], ["🔥", "すごい"], ["🎉", "おめでとう"]
   ];
@@ -40,7 +39,8 @@
   }
 
   async function load(itemId) {
-    if (!client || !itemId) return;
+    if (!itemId) return;
+    if (!client) { pendingItemId = itemId; return; }
     const { data, error } = await client.rpc("get_item_reactions", {
       p_item_id: itemId, p_visitor_id: getVisitorId()
     });
@@ -55,6 +55,19 @@
     }
     for (const row of data || []) counts.set(key(row.target_type, row.target_id, row.emoji), row);
     updateMounted();
+  }
+
+  function setClient(sharedClient) {
+    if (!sharedClient) return;
+    client = sharedClient;
+    for (const entry of mounted) {
+      for (const button of entry.buttons.values()) button.disabled = false;
+    }
+    if (pendingItemId) {
+      const itemId = pendingItemId;
+      pendingItemId = null;
+      load(itemId);
+    }
   }
 
   function mount(type, id, itemId) {
@@ -94,5 +107,5 @@
     return node;
   }
 
-  window.kamabeReactions = { mount, load };
+  window.kamabeReactions = { mount, load, setClient };
 })();

@@ -5,6 +5,7 @@
   const config = window.kamabeConfig || {};
   const ready = /^https:\/\/.+\.supabase\.co\/?$/.test(config.url || "") && !!config.publishableKey && !!window.supabase?.createClient;
   const client = ready ? window.supabase.createClient(config.url, config.publishableKey) : null;
+  window.kamabeReactions?.setClient(client);
   let currentUser = null;
   let currentProfile = null;
   let isAdmin = false;
